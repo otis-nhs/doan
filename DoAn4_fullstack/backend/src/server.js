@@ -15,7 +15,7 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32 || process.env
 }
 const app=express()
 app.disable('x-powered-by')
-app.use(cors({origin:process.env.FRONTEND_ORIGIN||'http://localhost:5173'}))
+app.use(cors({origin:(process.env.FRONTEND_ORIGIN||'http://localhost:5173').split(',').map(s=>s.trim())}))
 const jsonSmall=express.json({limit:'64kb'})
 app.use((req,res,next)=>req.path==='/api/admin/upload'?next():jsonSmall(req,res,next))
 const uploadDir=path.join(path.dirname(fileURLToPath(import.meta.url)),'..','uploads')

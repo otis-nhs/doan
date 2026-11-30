@@ -5,7 +5,7 @@ import mysql from 'mysql2/promise';
 
 const dbName=process.env.DB_NAME || 'doan4_shop_v2';
 if(!/^[A-Za-z0-9_]{1,64}$/.test(dbName)) throw new Error('DB_NAME phải chỉ gồm chữ, số, dấu _');
-const conf={host:process.env.DB_HOST||'127.0.0.1',port:Number(process.env.DB_PORT||3306),user:process.env.DB_USER||'root',password:process.env.DB_PASSWORD||'',multipleStatements:true,decimalNumbers:true};
+const conf={host:process.env.DB_HOST||'127.0.0.1',port:Number(process.env.DB_PORT||3306),user:process.env.DB_USER||'root',password:process.env.DB_PASSWORD||'',multipleStatements:true,decimalNumbers:true,...(process.env.DB_SSL==='true'?{ssl:{minVersion:'TLSv1.2',rejectUnauthorized:true}}:{})};
 const connection=await mysql.createConnection(conf);
 try {
   await connection.query(`CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci`);

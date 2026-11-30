@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: doan4-backend
+    runtime: node
+    plan: free
+    rootDir: DoAn4_fullstack/backend
+    buildCommand: npm install
+    startCommand: node src/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - {key: DB_HOST, value: gateway01.ap-southeast-1.prod.aws.tidbcloud.com}
+      - {key: DB_PORT, value: '4000'}
+      - {key: DB_SSL, value: 'true'}
+      - {key: DB_NAME, value: doan4_shop}
+      - {key: FRONTEND_ORIGIN, value: https://doan4-fashion-shop.pages.dev}
+      - {key: DB_USER, sync: false}
+      - {key: DB_PASSWORD, sync: false}
+      - {key: JWT_SECRET, generateValue: true}
+      - {key: ADMIN_EMAIL, sync: false}
+      - {key: ADMIN_PASSWORD, sync: false}
+      - {key: BANK_BIN, sync: false}
+      - {key: BANK_ACCOUNT_NO, sync: false}
+      - {key: BANK_ACCOUNT_NAME, sync: false}
