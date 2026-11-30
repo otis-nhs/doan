@@ -100,9 +100,9 @@ app.post('/api/auth/register',authLimiter,wrap(async(req,res)=>{
 }))
 app.post('/api/auth/login',authLimiter,wrap(async(req,res)=>{
  const email=String(req.body?.email||'').trim().toLowerCase(),password=req.body?.password
- if(!validEmail(email)||typeof password!=='string')return fail(res,400,'Email hoặc mật khẩu không hợp lệ')
+ if(!email||email.length>190||typeof password!=='string')return fail(res,400,'Tài khoản hoặc mật khẩu không hợp lệ')
  const [[u]]=await pool.execute('SELECT * FROM users WHERE email=?',[email])
- if(!u||!(await bcrypt.compare(password,u.password_hash)))return fail(res,401,'Email hoặc mật khẩu không đúng')
+ if(!u||!(await bcrypt.compare(password,u.password_hash)))return fail(res,401,'Tài khoản hoặc mật khẩu không đúng')
  if(u.locked)return fail(res,403,'Tài khoản đã bị khóa')
  res.json({user:cleanUser(u),token:tokenFor(u)})
 }))
@@ -159,6 +159,30 @@ app.post('/api/orders/:id/cancel',auth,wrap(async(req,res)=>{
    await c.execute("UPDATE orders SET status='Đã hủy' WHERE id=?",[id])
    await c.commit();res.json({ok:true})
   }catch(e){await c.rollback();throw e}finally{c.release()}
+}))
+const orderSubscribers=new Set()
+function notifyNewOrder(order){
+ const data=`event: new-order\ndata: ${JSON.stringify(order)}\n\n`
+ for(const client of orderSubscribers){try{client.write(data)}catch{orderSubscribers.delete(client)}}
+}
+const authFromToken=async raw=>{
+ if(!raw)return null
+ let payload;try{payload=jwt.verify(raw,process.env.JWT_SECRET,{algorithms:['HS256']})}catch{return null}
+ const [[u]]=await pool.query('SELECT id,name,email,role,locked FROM users WHERE id=?',[payload.sub])
+ return (!u||u.locked)?null:u
+}
+app.get('/api/admin/orders/stream',wrap(async(req,res)=>{
+ const u=await authFromToken(String(req.query.token||''))
+ if(!u)return fail(res,401,'Vui lòng đăng nhập')
+ if(u.role!=='admin'){
+  const [[r]]=await pool.execute(`SELECT 1 AS allowed FROM user_roles ur JOIN roles ro ON ro.id=ur.role_id JOIN role_permissions rp ON rp.role_id=ro.id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND p.code='orders.manage' LIMIT 1`,[u.id])
+  if(!r)return fail(res,403,'Bạn không có quyền: orders.manage')
+ }
+ res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no'})
+ res.write(': connected\n\n')
+ orderSubscribers.add(res)
+ const ping=setInterval(()=>{try{res.write(': ping\n\n')}catch{clearInterval(ping);orderSubscribers.delete(res)}},25000)
+ req.on('close',()=>{clearInterval(ping);orderSubscribers.delete(res)})
 }))
 app.post('/api/orders',auth,wrap(async(req,res)=>{
  const {customer,phone,address,method,items,provinceCode,wardCode}=req.body||{}
