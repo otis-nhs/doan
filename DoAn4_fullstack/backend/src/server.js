@@ -46,7 +46,7 @@ const tokenFor=u=>jwt.sign({},process.env.JWT_SECRET,{algorithm:'HS256',subject:
 const validEmail=s=>typeof s==='string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) && s.length<=190
 const validProduct=p=> typeof p?.name==='string'&&p.name.trim().length>0&&p.name.length<=200 && ['Thời trang nam','Thời trang nữ'].includes(p?.category)&&Number.isSafeInteger(Number(p.price))&&Number(p.price)>0&&Number.isSafeInteger(Number(p.stock))&&Number(p.stock)>=0&&Number.isSafeInteger(Number(p.oldPrice||0))&&Number(p.oldPrice||0)>=0
 const productSelect='SELECT id,name,category,price,old_price AS oldPrice,stock,tag,image,description AS `desc`,rating FROM products'
-const orderSelect='SELECT o.id,o.code,u.email,o.customer,o.phone,o.address,o.method,o.subtotal,o.shipping_fee AS shippingFee,o.total,o.status,o.created_at AS date,py.status AS paymentStatus FROM orders o JOIN users u ON u.id=o.user_id LEFT JOIN payments py ON py.id=(SELECT MAX(x.id) FROM payments x WHERE x.order_id=o.id)'
+const orderSelect='SELECT o.id,o.code,u.email,o.customer,o.phone,o.address,o.method,o.subtotal,o.shipping_fee AS shippingFee,o.total,o.status,o.created_at AS date,py.status AS paymentStatus FROM orders o JOIN users u ON u.id=o.user_id LEFT JOIN (SELECT order_id,MAX(id) AS max_id FROM payments GROUP BY order_id) lp ON lp.order_id=o.id LEFT JOIN payments py ON py.id=lp.max_id'
 async function withItems(orders){
  if(!orders.length)return []
  const ids=orders.map(o=>o.id)
@@ -134,7 +134,7 @@ function qrFor(order){
 app.get('/api/orders/:id/payment',auth,wrap(async(req,res)=>{
  const id=Number(req.params.id)
  if(!Number.isSafeInteger(id)||id<1)return fail(res,400,'Mã đơn hàng không hợp lệ')
- const [[o]]=await pool.execute(`SELECT o.id,o.code,o.total,o.method,o.status,py.status AS paymentStatus FROM orders o LEFT JOIN payments py ON py.id=(SELECT MAX(p2.id) FROM payments p2 WHERE p2.order_id=o.id) WHERE o.id=? AND o.user_id=?`,[id,req.user.id])
+ const [[o]]=await pool.execute(`SELECT o.id,o.code,o.total,o.method,o.status,py.status AS paymentStatus FROM orders o LEFT JOIN (SELECT order_id,MAX(id) AS max_id FROM payments GROUP BY order_id) lp ON lp.order_id=o.id LEFT JOIN payments py ON py.id=lp.max_id WHERE o.id=? AND o.user_id=?`,[id,req.user.id])
  if(!o)return fail(res,404,'Không tìm thấy đơn hàng')
  if(o.method!=='bank_transfer')return fail(res,400,'Đơn không thanh toán chuyển khoản')
  res.json({code:o.code,orderId:o.id,orderStatus:o.status,paymentStatus:o.paymentStatus||'pending',payment:o.status==='Đã hủy'||o.paymentStatus==='paid'?null:qrFor(o)})
