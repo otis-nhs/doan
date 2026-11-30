@@ -145,7 +145,7 @@ onMounted(async()=>{window.addEventListener('moda-toast',onToast);try{await load
         <div class="header-actions">
           <button v-if="canManage" class="icon-btn bag-btn" title="Đơn hàng mới" @click="openNewOrder"><Bell :size="21"/><span v-if="unreadOrders" class="count alert-count">{{unreadOrders}}</span></button>
           <button class="icon-btn search-toggle" title="Tìm sản phẩm" @click="catalog()"><Search :size="21"/></button>
-          <button class="icon-btn account-btn" @click="store.user?go('account'):modal='auth'" :title="store.user?'Tài khoản':'Đăng nhập'"><UserRound :size="21"/><span v-if="store.user" class="user-short"></span></button>
+          <button class="icon-btn account-btn" @click="store.user?go('account'):modal='auth'" :title="store.user?'Tài khoản':'Đăng nhập'"><UserRound :size="21"/></button>
           <button class="icon-btn bag-btn" title="Giỏ hàng" @click="cartOpen=true"><ShoppingBag :size="21"/><span class="count">{{itemCount}}</span></button>
         </div>
       </div>
