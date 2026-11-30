@@ -27,4 +27,6 @@
 .order-alert-body strong{font-size:13px;color:#f3e5cb}
 .order-alert-body small{font-size:11px;color:#b9beb5;margin-top:2px}
 .order-alert-close{background:none;border:0;color:#b9beb5;padding:2px}
+.danger-btn{color:#c0392b;border-color:#e6b8b3}
+.danger-btn:hover{background:#fdf3f2}
 @media(max-width:560px){.order-alert{top:74px;left:14px;right:14px;max-width:none}}

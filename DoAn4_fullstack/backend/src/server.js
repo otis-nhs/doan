@@ -160,30 +160,6 @@ app.post('/api/orders/:id/cancel',auth,wrap(async(req,res)=>{
    await c.commit();res.json({ok:true})
   }catch(e){await c.rollback();throw e}finally{c.release()}
 }))
-const orderSubscribers=new Set()
-function notifyNewOrder(order){
- const data=`event: new-order\ndata: ${JSON.stringify(order)}\n\n`
- for(const client of orderSubscribers){try{client.write(data)}catch{orderSubscribers.delete(client)}}
-}
-const authFromToken=async raw=>{
- if(!raw)return null
- let payload;try{payload=jwt.verify(raw,process.env.JWT_SECRET,{algorithms:['HS256']})}catch{return null}
- const [[u]]=await pool.query('SELECT id,name,email,role,locked FROM users WHERE id=?',[payload.sub])
- return (!u||u.locked)?null:u
-}
-app.get('/api/admin/orders/stream',wrap(async(req,res)=>{
- const u=await authFromToken(String(req.query.token||''))
- if(!u)return fail(res,401,'Vui lòng đăng nhập')
- if(u.role!=='admin'){
-  const [[r]]=await pool.execute(`SELECT 1 AS allowed FROM user_roles ur JOIN roles ro ON ro.id=ur.role_id JOIN role_permissions rp ON rp.role_id=ro.id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND p.code='orders.manage' LIMIT 1`,[u.id])
-  if(!r)return fail(res,403,'Bạn không có quyền: orders.manage')
- }
- res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no'})
- res.write(': connected\n\n')
- orderSubscribers.add(res)
- const ping=setInterval(()=>{try{res.write(': ping\n\n')}catch{clearInterval(ping);orderSubscribers.delete(res)}},25000)
- req.on('close',()=>{clearInterval(ping);orderSubscribers.delete(res)})
-}))
 app.post('/api/orders',auth,wrap(async(req,res)=>{
  const {customer,phone,address,method,items,provinceCode,wardCode}=req.body||{}
  if(typeof customer!=='string'||!customer.trim()||customer.length>120||typeof phone!=='string'|| !/^[0-9+\s().-]{9,16}$/.test(phone)||typeof address!=='string'||!address.trim()||address.length>500||!['COD','bank_transfer'].includes(method)||!Array.isArray(items)||items.length<1||items.length>50)return fail(res,400,'Thông tin đơn hàng không hợp lệ.')
@@ -372,6 +348,39 @@ app.patch('/api/admin/staff/:id/lock',auth,admin,wrap(async(req,res)=>{
  const [r]=await pool.execute(`UPDATE users SET locked=? WHERE id=? AND role='staff'`,[locked,id])
  if(!r.affectedRows)return fail(res,404,'Không tìm thấy nhân viên')
  await pool.execute('INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,details) VALUES(?,?,?,?,?)',[req.user.id,locked?'staff.locked':'staff.unlocked','users',id,JSON.stringify({locked})]);res.json({ok:true})
+}))
+app.post('/api/admin/staff/:id/reset-password',auth,admin,wrap(async(req,res)=>{
+ const id=Number(req.params.id)
+ if(!Number.isSafeInteger(id)||id<=0)return fail(res,400,'Yêu cầu không hợp lệ')
+ const chars='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';let pw='';for(const b of crypto.randomBytes(10))pw+=chars[b%chars.length];pw+='@7'
+ const hash=await bcrypt.hash(pw,12)
+ const [r]=await pool.execute(`UPDATE users SET password_hash=? WHERE id=? AND role='staff'`,[hash,id])
+ if(!r.affectedRows)return fail(res,404,'Không tìm thấy nhân viên')
+ await pool.execute('INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,details) VALUES(?,?,?,?,?)',[req.user.id,'staff.password_reset','users',id,'{}'])
+ res.json({password:pw})
+}))
+app.delete('/api/admin/staff/:id',auth,admin,wrap(async(req,res)=>{
+ const id=Number(req.params.id)
+ if(!Number.isSafeInteger(id)||id<=0)return fail(res,400,'Yêu cầu không hợp lệ')
+ const c=await pool.getConnection()
+ try{
+  await c.beginTransaction()
+  const [[u]]=await c.execute(`SELECT id,email FROM users WHERE id=? AND role='staff' FOR UPDATE`,[id])
+  if(!u){await c.rollback();return fail(res,404,'Không tìm thấy nhân viên')}
+  const [[ord]]=await c.execute('SELECT COUNT(*) AS cnt FROM orders WHERE user_id=?',[id])
+  if(ord.cnt>0){
+   await c.execute('DELETE FROM staff_profiles WHERE user_id=?',[id])
+   await c.execute('DELETE FROM user_roles WHERE user_id=?',[id])
+   await c.execute(`INSERT INTO user_roles(user_id,role_id) SELECT ?,id FROM roles WHERE code='customer'`,[id])
+   await c.execute(`UPDATE users SET role='customer' WHERE id=?`,[id])
+   await c.execute('INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,details) VALUES(?,?,?,?,?)',[req.user.id,'staff.demoted','users',id,JSON.stringify({email:u.email,reason:'has_orders'})])
+   await c.commit();return res.json({ok:true,demoted:true})
+  }
+  await c.execute('DELETE FROM reviews WHERE user_id=?',[id])
+  await c.execute('DELETE FROM users WHERE id=?',[id])
+  await c.execute('INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,details) VALUES(?,?,?,?,?)',[req.user.id,'staff.deleted','users',id,JSON.stringify({email:u.email})])
+  await c.commit();res.json({ok:true,demoted:false})
+ }catch(e){await c.rollback();throw e}finally{c.release()}
 }))
 app.get('/api/admin/staff-permissions',auth,admin,wrap(async(req,res)=>{
  const [rows]=await pool.query(`SELECT p.code,p.name,(rp.role_id IS NOT NULL) AS enabled FROM permissions p LEFT JOIN role_permissions rp ON rp.permission_id=p.id AND rp.role_id=(SELECT id FROM roles WHERE code='staff') WHERE p.code IN ('products.read','products.manage','orders.manage','inventory.manage','payments.manage') ORDER BY p.code`)
