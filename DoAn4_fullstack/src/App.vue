@@ -2,7 +2,7 @@
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { Search, ShoppingBag, UserRound, Menu, X, ArrowRight, Heart, Star, Truck, ShieldCheck, RefreshCcw, Instagram, Facebook, ChevronDown, Plus, Minus, Trash2, Package, Users, LayoutDashboard, ClipboardList, LogOut, Pencil, Check, SlidersHorizontal, ArrowLeft, LockKeyhole, Eye, PackageCheck, TrendingUp, Shirt, Mail, MapPin, Phone, Clock, Settings, CheckCircle2 } from 'lucide-vue-next'
 import { store, currency, addCart, total, notify } from './store'
-import { api, getToken, setToken } from './api'
+import { api, apiOrigin, getToken, setToken } from './api'
 const view=ref('home'), category=ref('Tất cả'), search=ref(''), sort=ref('featured'), selected=ref(null), size=ref('M'), mobileMenu=ref(false), cartOpen=ref(false), modal=ref(''), toast=ref(''), authMode=ref('login'), authEmail=ref(''), authName=ref(''), authPass=ref(''), checkout=ref({name:'',phone:'',address:'',provinceCode:'',wardCode:'',method:'COD'}), paymentDetail=ref(null), paymentBusy=ref(false), productForm=ref({}), adminTab=ref('overview'), confirmOrder=ref(null), orderFilter=ref('Tất cả'), reviewText=ref(''), stars=ref(5)
 let toastTimer
 const categories=['Tất cả','Thời trang nam','Thời trang nữ']
@@ -57,7 +57,7 @@ async function pickImage(e){
   try{
     const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)})
     const {url}=await api('/admin/upload',{method:'POST',body:{data}})
-    productForm.value.image=url;notify('Đã tải ảnh lên')
+    productForm.value.image=url.startsWith('/')?apiOrigin+url:url;notify('Đã tải ảnh lên')
   }catch(err){notify(err.message||'Tải ảnh thất bại')}
 }
 async function saveProduct(){try{const p=productForm.value;await api(p.id?`/admin/products/${p.id}`:'/admin/products',{method:p.id?'PUT':'POST',body:p});await loadProducts();modal.value='';notify('Đã lưu sản phẩm')}catch(e){notify(e.message)}}

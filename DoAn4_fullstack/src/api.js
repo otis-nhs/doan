@@ -1,4 +1,5 @@
 const base=(import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '')
+export const apiOrigin=base.startsWith('http')?new URL(base).origin:''
 export function getToken(){return localStorage.getItem('doan4_token')||''}
 export function setToken(value){if(value)localStorage.setItem('doan4_token',value);else localStorage.removeItem('doan4_token')}
 export async function api(path,{method='GET',body}={}){
