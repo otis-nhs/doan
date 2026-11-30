@@ -30,3 +30,29 @@
 .danger-btn{color:#c0392b;border-color:#e6b8b3}
 .danger-btn:hover{background:#fdf3f2}
 @media(max-width:560px){.order-alert{top:74px;left:14px;right:14px;max-width:none}}
+
+/* Loading bar, spinners, skeletons & smooth transitions */
+.top-loader{position:fixed;top:0;left:0;right:0;height:3px;z-index:200;overflow:hidden;background:rgba(161,139,101,.18);pointer-events:none}
+.top-loader::after{content:'';display:block;height:100%;width:38%;background:linear-gradient(90deg,transparent,#a18b65,#d4bd95,transparent);animation:moda-bar .95s cubic-bezier(.4,0,.2,1) infinite}
+@keyframes moda-bar{0%{transform:translateX(-110%)}100%{transform:translateX(320%)}}
+.spin{animation:moda-spin .75s linear infinite}
+@keyframes moda-spin{to{transform:rotate(360deg)}}
+.upload-hint{display:inline-flex;align-items:center;gap:6px;margin-top:6px;color:#8c7a5b;font-weight:500}
+.skeleton{background:linear-gradient(90deg,#f1efe9 25%,#faf9f5 50%,#f1efe9 75%);background-size:200% 100%;animation:moda-shimmer 1.3s ease-in-out infinite;border-radius:2px}
+.sk-img{height:350px;margin-bottom:16px}
+.catalog-main .sk-img{height:298px}
+.sk-line{height:13px;margin-bottom:10px}
+.w40{width:40%}.w60{width:60%}.w85{width:85%}
+@keyframes moda-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.view-fade-enter-active{transition:opacity .22s ease,transform .22s cubic-bezier(.22,1,.36,1)}
+.view-fade-leave-active{transition:opacity .14s ease,transform .14s ease}
+.view-fade-enter-from{opacity:0;transform:translateY(8px)}
+.view-fade-leave-to{opacity:0;transform:translateY(-4px)}
+.drawer-slide-enter-active,.drawer-slide-leave-active{transition:background-color .24s ease}
+.drawer-slide-enter-active .cart-drawer,.drawer-slide-leave-active .cart-drawer{transition:transform .26s cubic-bezier(.22,1,.36,1)}
+.drawer-slide-enter-from,.drawer-slide-leave-to{background-color:rgba(22,25,21,0)}
+.drawer-slide-enter-from .cart-drawer,.drawer-slide-leave-to .cart-drawer{transform:translateX(100%)}
+.modal-pop-enter-active,.modal-pop-leave-active{transition:opacity .2s ease}
+.modal-pop-enter-active .modal-box,.modal-pop-leave-active .modal-box{transition:transform .22s cubic-bezier(.22,1,.36,1),opacity .2s ease}
+.modal-pop-enter-from,.modal-pop-leave-to{opacity:0}
+.modal-pop-enter-from .modal-box,.modal-pop-leave-to .modal-box{opacity:0;transform:translateY(12px) scale(.97)}
