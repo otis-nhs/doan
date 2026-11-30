@@ -19,3 +19,12 @@
 /* Địa chỉ hành chính Việt Nam và bảng phí vận chuyển */
 .vn-address-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.vn-address-grid select{width:100%;padding:12px;margin-top:7px;background:#fff;border:1px solid #e4e4df;border-radius:2px;font-size:13px}.shipping-line{display:flex;align-items:center;justify-content:space-between;padding:10px 0;color:#5e6159;font-size:13px}.shipping-line strong{color:#272b24}.shipping-note{font-size:11px;color:#8c825f;line-height:1.7;margin:10px 0}.summary-card .summary-total{margin-top:6px}@media(max-width:560px){.vn-address-grid{grid-template-columns:1fr}}
 .product-tag.soldout{background:#c0392b;color:#fff}
+.nav-badge{display:inline-flex;align-items:center;justify-content:center;background:#c0392b;color:#fff;font-size:10px;font-weight:700;min-width:18px;height:18px;padding:0 5px;border-radius:999px;margin-left:5px}
+.alert-count{background:#c0392b}
+.order-alert{position:fixed;top:96px;right:24px;z-index:110;background:#242720;color:#fff;padding:15px 18px;border-left:4px solid #d4bd95;box-shadow:0 14px 36px rgba(0,0,0,.25);display:flex;align-items:flex-start;gap:13px;max-width:360px;cursor:pointer}
+.order-alert-icon{background:#a98d60;color:#fff;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex-shrink:0}
+.order-alert-body{display:flex;flex-direction:column;gap:4px;font-size:12px;flex:1}
+.order-alert-body strong{font-size:13px;color:#f3e5cb}
+.order-alert-body small{font-size:11px;color:#b9beb5;margin-top:2px}
+.order-alert-close{background:none;border:0;color:#b9beb5;padding:2px}
+@media(max-width:560px){.order-alert{top:74px;left:14px;right:14px;max-width:none}}

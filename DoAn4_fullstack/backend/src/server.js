@@ -205,7 +205,9 @@ app.post('/api/orders',auth,wrap(async(req,res)=>{
  if(method==='bank_transfer')await c.execute("INSERT INTO payments(order_id,amount,method,status,provider) VALUES(?,?,'bank_transfer','pending','vietqr_manual')",[r.insertId,total])
  for(const i of all){const p=products.get(i.id);await c.execute('INSERT INTO order_items(order_id,product_id,name,image,size,quantity,unit_price) VALUES(?,?,?,?,?,?,?)',[r.insertId,p.id,p.name,p.image,i.size,i.qty,p.price])}
  for(const [id,qty] of totals)await c.execute('UPDATE products SET stock=stock-? WHERE id=?',[qty,id])
- await c.commit();res.status(201).json({id:r.insertId,code,subtotal,shippingFee,total,status:'Chờ xác nhận',method,paymentStatus:method==='bank_transfer'?'pending':null,payment:method==='bank_transfer'?qrFor({code,total}):null})
+ await c.commit()
+ emitOrderEvent({type:'new_order',id:r.insertId,code,customer:customer.trim(),total,method})
+ res.status(201).json({id:r.insertId,code,subtotal,shippingFee,total,status:'Chờ xác nhận',method,paymentStatus:method==='bank_transfer'?'pending':null,payment:method==='bank_transfer'?qrFor({code,total}):null})
  }catch(e){await c.rollback();throw e}finally{c.release()}
 }))
 app.get('/api/admin/users',auth,admin,wrap(async(req,res)=>{const [rows]=await pool.query('SELECT id,name,email,role,locked FROM users ORDER BY id DESC');res.json(rows.map(cleanUser))}))
@@ -245,6 +247,27 @@ app.put('/api/admin/products/:id',auth,permit('products.manage'),wrap(async(req,
 app.delete('/api/admin/products/:id',auth,permit('products.manage'),wrap(async(req,res)=>{
  const [[c]]=await pool.execute('SELECT COUNT(*) AS total FROM order_items WHERE product_id=?',[req.params.id]);if(c.total)return fail(res,409,'Sản phẩm đã có trong đơn hàng, không thể xóa')
  const [r]=await pool.execute('DELETE FROM products WHERE id=?',[req.params.id]);if(!r.affectedRows)return fail(res,404,'Không tìm thấy sản phẩm');res.json({ok:true})
+}))
+const orderClients=new Set()
+function emitOrderEvent(data){
+ const msg=`data: ${JSON.stringify(data)}\n\n`
+ for(const client of orderClients){try{client.write(msg)}catch{orderClients.delete(client)}}
+}
+app.get('/api/admin/orders/stream',wrap(async(req,res)=>{
+ const token=/^Bearer (.+)$/.exec(req.headers.authorization||'')?.[1]||String(req.query.token||'')
+ if(!token)return fail(res,401,'Vui lòng đăng nhập')
+ let payload;try{payload=jwt.verify(token,process.env.JWT_SECRET,{algorithms:['HS256']})}catch{return fail(res,401,'Phiên đăng nhập hết hạn')}
+ const [[u]]=await pool.query('SELECT id,role,locked FROM users WHERE id=?',[payload.sub])
+ if(!u||u.locked)return fail(res,401,'Tài khoản không còn khả dụng')
+ if(u.role!=='admin'){
+  const [[r]]=await pool.execute(`SELECT 1 AS allowed FROM user_roles ur JOIN roles ro ON ro.id=ur.role_id JOIN role_permissions rp ON rp.role_id=ro.id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND p.code='orders.manage' LIMIT 1`,[u.id])
+  if(!r)return fail(res,403,'Không có quyền quản lý đơn hàng')
+ }
+ res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache, no-transform',Connection:'keep-alive','X-Accel-Buffering':'no'})
+ res.write(': connected\n\n')
+ orderClients.add(res)
+ const hb=setInterval(()=>{try{res.write(': ping\n\n')}catch{clearInterval(hb);orderClients.delete(res)}},25000)
+ req.on('close',()=>{clearInterval(hb);orderClients.delete(res)})
 }))
 app.get('/api/admin/orders',auth,permit('orders.manage'),wrap(async(req,res)=>{
  const [orders]=await pool.query(`${orderSelect} ORDER BY o.id DESC`);res.json(await withItems(orders))
