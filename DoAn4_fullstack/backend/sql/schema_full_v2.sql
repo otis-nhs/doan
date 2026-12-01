@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS products (
  tag VARCHAR(60) NOT NULL DEFAULT '',
  image TEXT,
  description TEXT,
- rating DECIMAL(2,1) NOT NULL DEFAULT 5.0,
+ rating DECIMAL(2,1) NOT NULL DEFAULT 0.0,
  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
  INDEX idx_product_category(category)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

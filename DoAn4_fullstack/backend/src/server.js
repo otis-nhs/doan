@@ -45,7 +45,7 @@ const permit=code=>wrap(async(req,res,next)=>{
 const tokenFor=u=>jwt.sign({},process.env.JWT_SECRET,{algorithm:'HS256',subject:String(u.id),expiresIn:'12h'})
 const validEmail=s=>typeof s==='string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) && s.length<=190
 const validProduct=p=> typeof p?.name==='string'&&p.name.trim().length>0&&p.name.length<=200 && ['Thời trang nam','Thời trang nữ'].includes(p?.category)&&Number.isSafeInteger(Number(p.price))&&Number(p.price)>0&&Number.isSafeInteger(Number(p.stock))&&Number(p.stock)>=0&&Number.isSafeInteger(Number(p.oldPrice||0))&&Number(p.oldPrice||0)>=0
-const productSelect='SELECT id,name,category,price,old_price AS oldPrice,stock,tag,image,description AS `desc`,rating FROM products'
+const productSelect='SELECT p.id,p.name,p.category,p.price,p.old_price AS oldPrice,p.stock,p.tag,p.image,p.description AS `desc`,COALESCE(ROUND(rv.avg_rating,1),0) AS rating FROM products p LEFT JOIN (SELECT product_id,AVG(stars) AS avg_rating FROM reviews GROUP BY product_id) rv ON rv.product_id=p.id'
 const orderSelect='SELECT o.id,o.code,u.email,o.customer,o.phone,o.address,o.method,o.subtotal,o.shipping_fee AS shippingFee,o.total,o.status,o.created_at AS date,py.status AS paymentStatus FROM orders o JOIN users u ON u.id=o.user_id LEFT JOIN (SELECT order_id,MAX(id) AS max_id FROM payments GROUP BY order_id) lp ON lp.order_id=o.id LEFT JOIN payments py ON py.id=lp.max_id'
 async function withItems(orders){
  if(!orders.length)return []
@@ -107,20 +107,23 @@ app.post('/api/auth/login',authLimiter,wrap(async(req,res)=>{
  res.json({user:cleanUser(u),token:tokenFor(u)})
 }))
 app.get('/api/auth/me',auth,wrap(async(req,res)=>res.json({user:cleanUser(req.user)})))
-app.get('/api/products',wrap(async(req,res)=>{const [rows]=await pool.query(`${productSelect} ORDER BY id DESC`);res.json(rows)}))
+app.get('/api/products',wrap(async(req,res)=>{const [rows]=await pool.query(`${productSelect} ORDER BY p.id DESC`);res.json(rows)}))
 app.get('/api/reviews',wrap(async(req,res)=>{
  const [rows]=await pool.query('SELECT r.id,r.product_id AS productId,u.name,u.email,r.stars,r.content AS text,r.created_at AS date FROM reviews r JOIN users u ON u.id=r.user_id ORDER BY r.id DESC')
  res.json(rows)
 }))
 app.post('/api/reviews',auth,wrap(async(req,res)=>{
- if(req.user.role!=='customer')return fail(res,403,'Chỉ tài khoản khách hàng mới được đánh giá sản phẩm')
  const {productId,text,stars}=req.body||{}
- if(!Number.isSafeInteger(Number(productId))||typeof text!=='string'||!text.trim()||text.length>1500||!Number.isInteger(Number(stars))||stars<1||stars>5)return fail(res,400,'Đánh giá không hợp lệ')
- const [[p]]=await pool.execute('SELECT id FROM products WHERE id=?',[productId]);if(!p)return fail(res,404,'Không tìm thấy sản phẩm')
- const [[delivered]]=await pool.execute(`SELECT 1 AS ok FROM orders o JOIN order_items oi ON oi.order_id=o.id WHERE o.user_id=? AND oi.product_id=? AND o.status='Đã giao' LIMIT 1`,[req.user.id,Number(productId)])
- if(!delivered)return fail(res,403,'Chỉ khách hàng đã mua và nhận hàng thành công mới được đánh giá sản phẩm này')
- try{await pool.execute('INSERT INTO reviews(product_id,user_id,stars,content) VALUES(?,?,?,?)',[productId,req.user.id,stars,text.trim()]);res.status(201).json({ok:true})}
- catch(e){if(e.code==='ER_DUP_ENTRY')return fail(res,409,'Bạn đã đánh giá sản phẩm này');throw e}
+ const pid=Number(productId)
+ if(!Number.isSafeInteger(pid)||typeof text!=='string'||!text.trim()||text.length>1500||!Number.isInteger(Number(stars))||stars<1||stars>5)return fail(res,400,'Đánh giá không hợp lệ')
+ const [[p]]=await pool.execute('SELECT id FROM products WHERE id=?',[pid]);if(!p)return fail(res,404,'Không tìm thấy sản phẩm')
+ const [[delivered]]=await pool.execute(`SELECT 1 AS ok FROM orders o JOIN order_items oi ON oi.order_id=o.id WHERE o.user_id=? AND oi.product_id=? AND o.status='Đã giao' LIMIT 1`,[req.user.id,pid])
+ if(!delivered)return fail(res,403,'Chỉ người đã mua và nhận hàng thành công mới được đánh giá sản phẩm này')
+ try{
+  await pool.execute('INSERT INTO reviews(product_id,user_id,stars,content) VALUES(?,?,?,?)',[pid,req.user.id,stars,text.trim()])
+  await pool.execute('UPDATE products SET rating=COALESCE((SELECT ROUND(AVG(stars),1) FROM reviews WHERE product_id=?),0) WHERE id=?',[pid,pid])
+  res.status(201).json({ok:true})
+ }catch(e){if(e.code==='ER_DUP_ENTRY')return fail(res,409,'Bạn đã đánh giá sản phẩm này');throw e}
 }))
 
 // VietQR Quick Link: số tiền & nội dung do SERVER tạo từ đơn đã lưu.
@@ -240,7 +243,7 @@ app.post('/api/admin/upload',express.json({limit:'8mb'}),auth,permit('products.m
 }))
 app.post('/api/admin/products',auth,permit('products.manage'),wrap(async(req,res)=>{
  const p=req.body;if(!validProduct(p))return fail(res,400,'Thông tin sản phẩm không hợp lệ')
- const [r]=await pool.execute('INSERT INTO products(name,category,price,old_price,stock,tag,image,description,rating) VALUES(?,?,?,?,?,?,?,?,?)',[p.name.trim(),p.category,Number(p.price),Number(p.oldPrice||0),Number(p.stock),String(p.tag||'').slice(0,60),String(p.image||''),String(p.desc||''),5])
+ const [r]=await pool.execute('INSERT INTO products(name,category,price,old_price,stock,tag,image,description,rating) VALUES(?,?,?,?,?,?,?,?,?)',[p.name.trim(),p.category,Number(p.price),Number(p.oldPrice||0),Number(p.stock),String(p.tag||'').slice(0,60),String(p.image||''),String(p.desc||''),0])
  res.status(201).json({id:r.insertId})
 }))
 app.put('/api/admin/products/:id',auth,permit('products.manage'),wrap(async(req,res)=>{
