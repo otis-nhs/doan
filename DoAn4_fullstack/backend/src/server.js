@@ -50,7 +50,7 @@ const orderSelect='SELECT o.id,o.code,u.email,o.customer,o.phone,o.address,o.met
 async function withItems(orders){
  if(!orders.length)return []
  const ids=orders.map(o=>o.id)
- const [items]=await pool.query(`SELECT order_id,product_id AS id,name,image,size,quantity AS qty,unit_price AS price FROM order_items WHERE order_id IN (${ids.map(()=>'?').join(',')})`,ids)
+ const [items]=await pool.query(`SELECT id AS line_id,order_id,product_id AS id,name,image,size,quantity AS qty,unit_price AS price FROM order_items WHERE order_id IN (${ids.map(()=>'?').join(',')})`,ids)
  return orders.map(o=>({...o,items:items.filter(i=>i.order_id===o.id).map(({order_id,...v})=>v)}))
 }
 app.get('/api/health',wrap(async(req,res)=>{await pool.query('SELECT 1');res.json({ok:true})}))
@@ -251,8 +251,20 @@ app.put('/api/admin/products/:id',auth,permit('products.manage'),wrap(async(req,
  const [r]=await pool.execute('UPDATE products SET name=?,category=?,price=?,old_price=?,stock=?,tag=?,image=?,description=? WHERE id=?',[p.name.trim(),p.category,Number(p.price),Number(p.oldPrice||0),Number(p.stock),String(p.tag||'').slice(0,60),String(p.image||''),String(p.desc||''),req.params.id]);if(!r.affectedRows)return fail(res,404,'Không tìm thấy sản phẩm');res.json({ok:true})
 }))
 app.delete('/api/admin/products/:id',auth,permit('products.manage'),wrap(async(req,res)=>{
- const [[c]]=await pool.execute('SELECT COUNT(*) AS total FROM order_items WHERE product_id=?',[req.params.id]);if(c.total)return fail(res,409,'Sản phẩm đã có trong đơn hàng, không thể xóa')
- const [r]=await pool.execute('DELETE FROM products WHERE id=?',[req.params.id]);if(!r.affectedRows)return fail(res,404,'Không tìm thấy sản phẩm');res.json({ok:true})
+ const id=Number(req.params.id)
+ if(!Number.isSafeInteger(id)||id<=0)return fail(res,400,'Mã sản phẩm không hợp lệ')
+ const c=await pool.getConnection()
+ try{
+  await c.beginTransaction()
+  await c.execute('UPDATE order_items SET product_id=NULL WHERE product_id=?',[id])
+  await c.execute('DELETE FROM inventory_movements WHERE product_id=?',[id])
+  await c.execute('DELETE FROM reviews WHERE product_id=?',[id])
+  await c.execute('DELETE FROM cart_items WHERE product_id=?',[id])
+  await c.execute('DELETE FROM product_images WHERE product_id=?',[id])
+  const [r]=await c.execute('DELETE FROM products WHERE id=?',[id])
+  if(!r.affectedRows){await c.rollback();return fail(res,404,'Không tìm thấy sản phẩm')}
+  await c.commit();res.json({ok:true})
+ }catch(e){await c.rollback();throw e}finally{c.release()}
 }))
 const orderClients=new Set()
 function emitOrderEvent(data){
