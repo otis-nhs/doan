@@ -113,9 +113,12 @@ app.get('/api/reviews',wrap(async(req,res)=>{
  res.json(rows)
 }))
 app.post('/api/reviews',auth,wrap(async(req,res)=>{
+ if(req.user.role!=='customer')return fail(res,403,'Chỉ tài khoản khách hàng mới được đánh giá sản phẩm')
  const {productId,text,stars}=req.body||{}
  if(!Number.isSafeInteger(Number(productId))||typeof text!=='string'||!text.trim()||text.length>1500||!Number.isInteger(Number(stars))||stars<1||stars>5)return fail(res,400,'Đánh giá không hợp lệ')
  const [[p]]=await pool.execute('SELECT id FROM products WHERE id=?',[productId]);if(!p)return fail(res,404,'Không tìm thấy sản phẩm')
+ const [[delivered]]=await pool.execute(`SELECT 1 AS ok FROM orders o JOIN order_items oi ON oi.order_id=o.id WHERE o.user_id=? AND oi.product_id=? AND o.status='Đã giao' LIMIT 1`,[req.user.id,Number(productId)])
+ if(!delivered)return fail(res,403,'Chỉ khách hàng đã mua và nhận hàng thành công mới được đánh giá sản phẩm này')
  try{await pool.execute('INSERT INTO reviews(product_id,user_id,stars,content) VALUES(?,?,?,?)',[productId,req.user.id,stars,text.trim()]);res.status(201).json({ok:true})}
  catch(e){if(e.code==='ER_DUP_ENTRY')return fail(res,409,'Bạn đã đánh giá sản phẩm này');throw e}
 }))

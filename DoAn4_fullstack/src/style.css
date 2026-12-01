@@ -29,6 +29,9 @@
 .order-alert-close{background:none;border:0;color:#b9beb5;padding:2px}
 .danger-btn{color:#c0392b;border-color:#e6b8b3}
 .danger-btn:hover{background:#fdf3f2}
+.review-locked{display:flex;align-items:center;flex-wrap:wrap;gap:10px;background:#f8f7f4;border:1px solid #eae8e1;padding:16px 20px;margin-bottom:24px;color:#6f7169;font-size:13px}
+.review-locked svg{color:#a18b65;flex-shrink:0}
+.review-locked .text-link{margin-left:auto;padding:4px 0}
 @media(max-width:560px){.order-alert{top:74px;left:14px;right:14px;max-width:none}}
 
 /* Loading bar, spinners, skeletons & smooth transitions */
