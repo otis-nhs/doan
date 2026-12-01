@@ -59,3 +59,32 @@
 .modal-pop-enter-active .modal-box,.modal-pop-leave-active .modal-box{transition:transform .22s cubic-bezier(.22,1,.36,1),opacity .2s ease}
 .modal-pop-enter-from,.modal-pop-leave-to{opacity:0}
 .modal-pop-enter-from .modal-box,.modal-pop-leave-to .modal-box{opacity:0;transform:translateY(12px) scale(.97)}
+
+/* Mobile overflow & alignment fixes (keeps desktop layout intact) */
+html,body,.site{max-width:100%;overflow-x:clip}
+.admin-shell>*,.admin-content,.admin-content>*,.catalog-layout>*,.checkout-layout>*,.detail-grid>*{min-width:0}
+.table-scroll{width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media(max-width:770px){
+  .announcement{height:auto;min-height:32px;padding:6px 12px;flex-wrap:wrap;line-height:1.35;letter-spacing:.9px}
+  .admin-shell{padding-top:24px;padding-bottom:60px}
+  .admin-sidebar{overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;gap:6px;padding:10px}
+  .admin-sidebar button{flex-shrink:0;padding:10px 12px;white-space:nowrap}
+  .admin-top{flex-wrap:wrap;gap:12px;margin-bottom:20px}
+  .admin-top h1{font-size:25px}
+  .admin-panel,.form-card,.summary-card,.order-card,.staff-management{padding:16px}
+  .panel-top{flex-wrap:wrap;gap:10px}
+  .order-head,.order-bottom{flex-wrap:wrap;gap:10px}
+  .form-grid{grid-template-columns:1fr}
+  .section-heading{flex-wrap:wrap;gap:12px}
+  .sk-img,.catalog-main .sk-img{height:240px}
+}
+@media(max-width:470px){
+  .container{padding-left:14px;padding-right:14px}
+  .brand{font-size:25px}
+  .brand small{font-size:7px;letter-spacing:2px;margin-left:6px}
+  .admin-top .btn{width:100%}
+  .account-panel{padding:28px 18px}
+  .footer-grid{grid-template-columns:1fr;gap:24px;padding-bottom:38px}
+  .footer-bottom{flex-direction:column;gap:6px;text-align:center}
+  .sk-img,.catalog-main .sk-img{height:195px}
+}
